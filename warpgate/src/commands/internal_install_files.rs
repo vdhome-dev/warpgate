@@ -84,7 +84,7 @@ fn substitute(content: Vec<u8>, substitutions: &Substitutions) -> Result<Vec<u8>
     Ok(text.into_bytes())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use std::os::unix::fs::{PermissionsExt, symlink};
 

@@ -6,7 +6,6 @@ use futures::FutureExt;
 use futures::stream::{FuturesUnordered, StreamExt};
 #[cfg(target_os = "linux")]
 use sd_notify::NotifyState;
-use tokio::signal::unix::SignalKind;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio_stream::wrappers::WatchStream;
@@ -279,15 +278,11 @@ pub async fn command(params: &GlobalParams, enable_admin_token: bool) -> Result<
         });
     }
 
-    let mut sigint = tokio::signal::unix::signal(SignalKind::interrupt())?;
-    let mut sigterm = tokio::signal::unix::signal(SignalKind::terminate())?;
+    let mut shutdown = ShutdownSignals::new()?;
 
     loop {
         tokio::select! {
-            _ = sigint.recv() => {
-                break
-            }
-            _ = sigterm.recv() => {
+            () = shutdown.recv() => {
                 break
             }
             result = supervisors.next() => {
@@ -311,10 +306,56 @@ pub async fn command(params: &GlobalParams, enable_admin_token: bool) -> Result<
 
     tokio::select! {
         () = cleanup => {}
-        _ = sigint.recv() => std::process::exit(1),
-        _ = sigterm.recv() => std::process::exit(1),
+        () = shutdown.recv() => std::process::exit(1),
     }
 
     info!("Exiting");
     Ok(())
+}
+
+/// The OS requests that stop the server: SIGINT/SIGTERM on Unix,
+/// Ctrl+C/console close on Windows.
+struct ShutdownSignals {
+    #[cfg(unix)]
+    interrupt: tokio::signal::unix::Signal,
+    #[cfg(unix)]
+    terminate: tokio::signal::unix::Signal,
+    #[cfg(windows)]
+    ctrl_c: tokio::signal::windows::CtrlC,
+    #[cfg(windows)]
+    ctrl_close: tokio::signal::windows::CtrlClose,
+}
+
+impl ShutdownSignals {
+    fn new() -> std::io::Result<Self> {
+        #[cfg(unix)]
+        {
+            use tokio::signal::unix::{SignalKind, signal};
+            Ok(Self {
+                interrupt: signal(SignalKind::interrupt())?,
+                terminate: signal(SignalKind::terminate())?,
+            })
+        }
+        #[cfg(windows)]
+        {
+            use tokio::signal::windows::{ctrl_c, ctrl_close};
+            Ok(Self {
+                ctrl_c: ctrl_c()?,
+                ctrl_close: ctrl_close()?,
+            })
+        }
+    }
+
+    async fn recv(&mut self) {
+        #[cfg(unix)]
+        tokio::select! {
+            _ = self.interrupt.recv() => {}
+            _ = self.terminate.recv() => {}
+        }
+        #[cfg(windows)]
+        tokio::select! {
+            _ = self.ctrl_c.recv() => {}
+            _ = self.ctrl_close.recv() => {}
+        }
+    }
 }
