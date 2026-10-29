@@ -4,6 +4,7 @@
   "type": "object",
   "properties": {
     "database_url": {
+      "description": "For SQLite, `sqlite:<directory>`: the database is\n`<directory>/db.sqlite3`, relative to the config file. As in any URL,\nwrite `%`, `?` and `#` in the path as `%25`, `%3F` and `%23`.",
       "type": "string",
       "default": "sqlite:data/db"
     },

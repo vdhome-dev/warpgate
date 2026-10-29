@@ -137,7 +137,7 @@ impl Answers {
         } else {
             info!(
                 "* Paths can be either absolute or relative to {}.",
-                config_dir.canonicalize()?.display()
+                dunce::canonicalize(config_dir)?.display()
             );
             #[cfg(target_os = "linux")]
             let default_data_path = "/var/lib/warpgate";
@@ -212,7 +212,13 @@ impl Answers {
     fn config(&self, db_path: &Path) -> WarpgateConfigStore {
         let database_url = self.database_url.clone().unwrap_or_else(|| {
             let db_path = db_path.to_string_lossy();
-            format!("sqlite:{}", db_path.strip_suffix("./").unwrap_or(&db_path))
+            let db_path = db_path.strip_suffix("./").unwrap_or(&db_path);
+            // Would otherwise be read as URL syntax
+            let db_path = db_path
+                .replace('%', "%25")
+                .replace('?', "%3F")
+                .replace('#', "%23");
+            format!("sqlite:{db_path}")
         });
         let mut store = WarpgateConfigStore {
             database_url: Secret::new(database_url),
@@ -337,8 +343,10 @@ fn config_dir(params: &GlobalParams) -> &Path {
     }
 }
 
+/// Without the verbatim `\\?\` prefix `canonicalize` adds on Windows, which
+/// would end up in the `sqlite:` URL and in the TLS paths.
 fn resolve_data_path(config_dir: &Path, data_path: &str) -> Result<PathBuf> {
-    Ok(config_dir.join(data_path).canonicalize()?)
+    Ok(dunce::canonicalize(config_dir.join(data_path))?)
 }
 
 async fn bootstrap_database(
