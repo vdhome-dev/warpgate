@@ -316,16 +316,20 @@ pub async fn command(params: &GlobalParams, enable_admin_token: bool) -> Result<
 }
 
 /// The OS requests that stop the server: SIGINT/SIGTERM on Unix,
-/// Ctrl+C/console close on Windows.
+/// Ctrl+C/Ctrl+Break/console close/system shutdown on Windows.
 struct ShutdownSignals {
     #[cfg(unix)]
     interrupt: tokio::signal::unix::Signal,
     #[cfg(unix)]
     terminate: tokio::signal::unix::Signal,
     #[cfg(windows)]
-    ctrl_c: tokio::signal::windows::CtrlC,
+    interrupt: tokio::signal::windows::CtrlC,
     #[cfg(windows)]
-    ctrl_close: tokio::signal::windows::CtrlClose,
+    break_key: tokio::signal::windows::CtrlBreak,
+    #[cfg(windows)]
+    console_close: tokio::signal::windows::CtrlClose,
+    #[cfg(windows)]
+    system_shutdown: tokio::signal::windows::CtrlShutdown,
 }
 
 impl ShutdownSignals {
@@ -340,10 +344,12 @@ impl ShutdownSignals {
         }
         #[cfg(windows)]
         {
-            use tokio::signal::windows::{ctrl_c, ctrl_close};
+            use tokio::signal::windows::{ctrl_break, ctrl_c, ctrl_close, ctrl_shutdown};
             Ok(Self {
-                ctrl_c: ctrl_c()?,
-                ctrl_close: ctrl_close()?,
+                interrupt: ctrl_c()?,
+                break_key: ctrl_break()?,
+                console_close: ctrl_close()?,
+                system_shutdown: ctrl_shutdown()?,
             })
         }
     }
@@ -356,8 +362,10 @@ impl ShutdownSignals {
         }
         #[cfg(windows)]
         tokio::select! {
-            _ = self.ctrl_c.recv() => {}
-            _ = self.ctrl_close.recv() => {}
+            _ = self.interrupt.recv() => {}
+            _ = self.break_key.recv() => {}
+            _ = self.console_close.recv() => {}
+            _ = self.system_shutdown.recv() => {}
         }
     }
 }
