@@ -31,7 +31,8 @@ pub struct Cli {
     #[clap(long, value_enum)]
     log_format: Option<LogFormat>,
 
-    /// Do not tighten UNIX modes of config and data files
+    /// Do not tighten UNIX modes of config and data files (required on
+    /// Windows, where you restrict access to them yourself)
     #[clap(long)]
     skip_securing_files: bool,
 }

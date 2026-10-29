@@ -11,6 +11,7 @@ use tokio::task::JoinHandle;
 use tokio_stream::wrappers::WatchStream;
 use tracing::{debug, error, info, warn};
 use warpgate_common::encryption::validate_encryption_config;
+use warpgate_common::helpers::fs::ensure_files_can_be_secured;
 use warpgate_common::version::warpgate_version;
 use warpgate_common::{GlobalParams, WarpgateConfig};
 use warpgate_core::db::cleanup_db;
@@ -61,6 +62,7 @@ async fn spawn_supervisor(
 pub async fn command(params: &GlobalParams, enable_admin_token: bool) -> Result<()> {
     let version = warpgate_version();
     info!(%version, "Warpgate");
+    ensure_files_can_be_secured(params)?;
 
     let admin_token = enable_admin_token.then(|| {
         std::env::var("WARPGATE_ADMIN_TOKEN").unwrap_or_else(|_| {

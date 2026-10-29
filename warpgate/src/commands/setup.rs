@@ -12,7 +12,7 @@ use sea_orm::{
 };
 use tracing::{error, info};
 use uuid::Uuid;
-use warpgate_common::helpers::fs::{secure_directory, secure_file};
+use warpgate_common::helpers::fs::{ensure_files_can_be_secured, secure_directory, secure_file};
 use warpgate_common::version::warpgate_version;
 use warpgate_common::{
     GlobalParams, HttpConfig, KubernetesConfig, ListenEndpoint, MySqlConfig, PostgresConfig,
@@ -484,6 +484,7 @@ pub async fn command(
 ) -> Result<()> {
     let version = warpgate_version();
     info!("Welcome to Warpgate {version}");
+    ensure_files_can_be_secured(params)?;
     let config_path = params.config_path();
 
     if config_path.exists() {
